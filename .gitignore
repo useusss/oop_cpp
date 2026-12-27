@@ -1,7 +1,7 @@
 /csv_parser/csv_parser
 /csv_parser/csv_tests
-/lab_1/BitArr
-/lab_1/bitarray_tests
+/lab_1/CircularBuffer
+/lab_1/circularbuffer_tests
 /lab0/main
 /lab0/lab0.b/lab0b
 

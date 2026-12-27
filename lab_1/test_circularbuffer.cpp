@@ -1,4 +1,4 @@
-#include "BitArr.h"
+#include "CircularBuffer.h"
 
 #include <gtest/gtest.h>
 #include <stdexcept>
@@ -275,4 +275,20 @@ TEST(CircularBufferTest, IteratorDereferenceOutsideBufferThrows) {
     }
     EXPECT_THROW(*it = 'x', std::out_of_range);
     EXPECT_THROW((void)*pos, std::out_of_range);
+}
+
+TEST(CircularBufferTest, RangeBasedForLoopModifyAndRead) {
+    CircularBuffer buf(50, 'a');
+    const char someValue = 'z';
+
+    for (auto& v : buf) {
+        v = someValue;
+    }
+
+    int count = 0;
+    for (auto v : buf) {
+        EXPECT_EQ(v, someValue);
+        ++count;
+    }
+    EXPECT_EQ(count, 50);
 }

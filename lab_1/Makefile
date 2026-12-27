@@ -7,11 +7,11 @@ GTEST_CFLAGS := -I$(GTEST_DIR)/include
 GTEST_LIBS   := -L$(GTEST_DIR)/lib -lgtest -lgtest_main -pthread
 
 BUILD_DIR := build
-TARGET    := bitarray_tests
+TARGET    := circularbuffer_tests
 
-LIB_SRC   := BitArr.cpp
-TEST_SRC  := test_bitarray.cpp
-OBJS      := $(BUILD_DIR)/BitArr.o $(BUILD_DIR)/test_bitarray.o
+LIB_SRC   := CircularBuffer.cpp
+TEST_SRC  := test_circularbuffer.cpp
+OBJS      := $(BUILD_DIR)/CircularBuffer.o $(BUILD_DIR)/test_circularbuffer.o
 
 .PHONY: all debug test clean
 
@@ -23,10 +23,10 @@ debug: clean $(TARGET)
 $(TARGET): $(OBJS)
 	$(CXX) $(CXXFLAGS) $^ $(GTEST_LIBS) -o $@
 
-$(BUILD_DIR)/BitArr.o: $(LIB_SRC) BitArr.h | $(BUILD_DIR)
+$(BUILD_DIR)/CircularBuffer.o: $(LIB_SRC) CircularBuffer.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD_DIR)/test_bitarray.o: $(TEST_SRC) BitArr.h | $(BUILD_DIR)
+$(BUILD_DIR)/test_circularbuffer.o: $(TEST_SRC) CircularBuffer.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(GTEST_CFLAGS) -c $< -o $@
 
 $(BUILD_DIR):
