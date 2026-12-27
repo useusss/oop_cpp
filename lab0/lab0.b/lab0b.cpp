@@ -90,11 +90,13 @@ public:
             return false;
         }
 
-        std::list<std::pair<std::string, int>> sortedWords(
-            wordFrequencies.begin(), wordFrequencies.end()
-        );
+        std::list<std::pair<const std::string*, int>> sortedWords;
+        for (const auto& entry : wordFrequencies) {
+            sortedWords.emplace_back(&entry.first, entry.second);
+        }
 
-        sortedWords.sort([](const std::pair<std::string, int>& a, const std::pair<std::string, int>& b) {
+        sortedWords.sort([](const std::pair<const std::string*, int>& a,
+                            const std::pair<const std::string*, int>& b) {
             return a.second > b.second;
         });
 
@@ -107,7 +109,7 @@ public:
                 percentage = (static_cast<double>(pair.second) / totalWords) * 100.0;
             }
 
-            outputFile << pair.first << ","
+            outputFile << *pair.first << ","
                        << pair.second << ","
                        << std::fixed << std::setprecision(2) << percentage << "%\n";
         }
