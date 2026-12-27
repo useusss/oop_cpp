@@ -26,13 +26,30 @@ inline bool fromString(const std::string& str, std::string& value) {
     return true;
 }
 
+namespace detail {
+
+template <typename Ch, typename Tr, typename Tuple, std::size_t Index, std::size_t Size>
+struct TuplePrinter {
+    static void print(std::basic_ostream<Ch, Tr>& os, const Tuple& t) {
+        if (Index > 0) {
+            os << ", ";
+        }
+        os << std::get<Index>(t);
+        TuplePrinter<Ch, Tr, Tuple, Index + 1, Size>::print(os, t);
+    }
+};
+
+template <typename Ch, typename Tr, typename Tuple, std::size_t Size>
+struct TuplePrinter<Ch, Tr, Tuple, Size, Size> {
+    static void print(std::basic_ostream<Ch, Tr>&, const Tuple&) {}
+};
+
+}
+
 template <typename Ch, typename Tr, typename... Args>
 std::basic_ostream<Ch, Tr>& operator<<(std::basic_ostream<Ch, Tr>& os, const std::tuple<Args...>& t) {
     os << '(';
-    std::apply([&os](const auto&... args) {
-        std::size_t index = 0;
-        ((os << (index++ == 0 ? "" : ", ") << args), ...);
-    }, t);
+    detail::TuplePrinter<Ch, Tr, std::tuple<Args...>, 0, sizeof...(Args)>::print(os, t);
     return os << ')';
 }
 
@@ -50,6 +67,13 @@ struct CSVError final : std::runtime_error {
 
 template <typename... Args>
 class CSVParser {
+    enum class ParseState {
+        Start,
+        Unquoted,
+        InQuotes,
+        AfterQuote
+    };
+
     std::istream& in_;
     CSVConfig config_;
     std::size_t line_ = 0;
@@ -70,7 +94,7 @@ class CSVParser {
         cells.clear();
 
         std::string cell;
-        bool in_quotes = false;
+        ParseState state = ParseState::Start;
         bool read_any = false;
         char c;
 
@@ -83,27 +107,76 @@ class CSVParser {
                 ++line_;
             }
 
-            if (c == config_.quote_char) {
-                if (in_quotes && in_.peek() == config_.quote_char) {
-                    in_.get(c);
-                    cell.push_back(c);
-                } else {
-                    in_quotes = !in_quotes;
-                }
-            } else if (config_.row_delim == '\n' && c == '\r' && !in_quotes && in_.peek() == '\n') {
-                continue;
-            } else if (c == config_.col_delim && !in_quotes) {
-                cells.push_back(std::move(cell));
-                cell.clear();
-            } else if (c == config_.row_delim && !in_quotes) {
-                cells.push_back(std::move(cell));
-                return true;
-            } else {
-                cell.push_back(c);
+            const bool is_crlf = (config_.row_delim == '\n' && c == '\r' && in_.peek() == '\n');
+
+            switch (state) {
+                case ParseState::Start:
+                    if (c == config_.quote_char) {
+                        state = ParseState::InQuotes;
+                    } else if (is_crlf) {
+                        continue;
+                    } else if (c == config_.col_delim) {
+                        cells.push_back(std::move(cell));
+                        cell.clear();
+                    } else if (c == config_.row_delim) {
+                        cells.push_back(std::move(cell));
+                        return true;
+                    } else {
+                        cell.push_back(c);
+                        state = ParseState::Unquoted;
+                    }
+                    break;
+
+                case ParseState::Unquoted:
+                    if (c == config_.quote_char) {
+                        throw CSVError("Unexpected quote in unquoted field",
+                                       row_line_, cells.size() + 1);
+                    } else if (is_crlf) {
+                        continue;
+                    } else if (c == config_.col_delim) {
+                        cells.push_back(std::move(cell));
+                        cell.clear();
+                        state = ParseState::Start;
+                    } else if (c == config_.row_delim) {
+                        cells.push_back(std::move(cell));
+                        return true;
+                    } else {
+                        cell.push_back(c);
+                    }
+                    break;
+
+                case ParseState::InQuotes:
+                    if (c == config_.quote_char) {
+                        if (in_.peek() == config_.quote_char) {
+                            in_.get(c);
+                            cell.push_back(c);
+                        } else {
+                            state = ParseState::AfterQuote;
+                        }
+                    } else {
+                        cell.push_back(c);
+                    }
+                    break;
+
+                case ParseState::AfterQuote:
+                    if (is_crlf) {
+                        continue;
+                    } else if (c == config_.col_delim) {
+                        cells.push_back(std::move(cell));
+                        cell.clear();
+                        state = ParseState::Start;
+                    } else if (c == config_.row_delim) {
+                        cells.push_back(std::move(cell));
+                        return true;
+                    } else {
+                        throw CSVError("Unexpected character after closing quote",
+                                       row_line_, cells.size() + 1);
+                    }
+                    break;
             }
         }
 
-        if (in_quotes) {
+        if (state == ParseState::InQuotes) {
             throw CSVError("Unclosed quote", row_line_, cells.size() + 1);
         }
         if (!read_any) {

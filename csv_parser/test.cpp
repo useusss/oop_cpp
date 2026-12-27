@@ -125,3 +125,23 @@ TEST(CSVSuite, AccurateErrorCoordinates) {
     expectCSVErrorAt("1,ok\n2,extra,col\n", "line 2, column 3:");
     expectCSVErrorAt("1,ok\n2,\"unclosed\n", "line 2, column 2:");
 }
+
+TEST(CSVSuite, InvalidQuotesThrowWithCoordinates) {
+    expectCSVErrorAt("1,ab\"cd\n", "line 1, column 2:");
+    expectCSVErrorAt("1,ok\n2,\"ab\"cd\n", "line 2, column 2:");
+    expectCSVErrorAt("1,ok\n1\"2,ok\n", "line 2, column 1:");
+}
+
+TEST(CSVSuite, CustomRGBType) {
+    std::istringstream in("1,red,255 0 0\n2,bad,300 0 0\n");
+    CSVParser<int, std::string, RGB> parser(in);
+
+    auto it = parser.begin();
+    ASSERT_NE(it, parser.end());
+
+    std::ostringstream out;
+    out << *it;
+    EXPECT_EQ(out.str(), "(1, red, RGB(255, 0, 0))");
+
+    EXPECT_THROW(++it, CSVError);
+}
